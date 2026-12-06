@@ -232,14 +232,16 @@ const CHANGELOG = {
         { icon: "⚡", text: "سرعت انیمیشن نوار و عدد درصد از تنظیمات قابل تغییر است؛ پنج سطح از خیلی سریع تا خیلی آرام در دسترس است." },
         { icon: "📋", text: "هفت قالب پیش‌فرض چک‌لیست اضافه شد: روزهای هفته، مراحل ده‌تایی، مراحل با تاریخ، پومودورو ۴ دوره‌ای، عادت روزانه ۷ روزه، فصل‌های کتاب ۱۲ فصلی و تمرین ورزشی ۳۰ روزه." },
         { icon: "⚙️", text: "قالب‌ها دسته‌بندی، آیکون و رنگ اختصاصی دارند و مشخص می‌کنند در ویزارد یا فرمان‌های مستقل نمایش داده شوند." },
-        { icon: "🧩", text: "قالب‌های سفارشی قبلی حفظ می‌شوند و قالب‌های پیش‌فرض جدید بدون حذف اطلاعات قبلی به تنظیمات اضافه خواهند شد." }
+        { icon: "🧩", text: "قالب‌های سفارشی قبلی حفظ می‌شوند و قالب‌های پیش‌فرض جدید بدون حذف اطلاعات قبلی به تنظیمات اضافه خواهند شد." },
+        { icon: "🎙️", text: "پشتیبانی از تایپ صوتی آفلاین با افزونهٔ Avak در ویزارد ساخت چک‌لیست، ویرایشگر قالب‌ها و فیلدهای تنظیمات." }
       ],
       en: [
         { icon: "🌊", text: "The progress bar and percentage now animate together smoothly, continuing from the last visible position." },
         { icon: "⚡", text: "Animation speed for both the bar and percentage is configurable in settings, with five levels from very fast to very slow." },
         { icon: "📋", text: "Added seven built-in checklist presets: weekdays, steps of ten, dated steps, four-session Pomodoro, seven-day habit, twelve book chapters, and a 30-day workout." },
         { icon: "⚙️", text: "Presets include their own category, icon, color, and visibility settings for the wizard and individual commands." },
-        { icon: "🧩", text: "Existing custom checklists are preserved while new built-in presets are added to existing installations." }
+        { icon: "🧩", text: "Existing custom checklists are preserved while new built-in presets are added to existing installations." },
+        { icon: "🎙️", text: "Added offline voice input support via the Avak plugin in the checklist wizard, template editor, and settings fields." }
       ]
     }
   },
@@ -711,7 +713,25 @@ function todayLocal() {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
 }
-
+function attachAvak(inputEl, lang = "fa", opts = {}) {
+  const avak = window.AvakAPI;
+  if (!avak || typeof avak.attachToInput !== "function" || !inputEl) return null;
+  let container = opts.buttonContainer;
+  if (!container && inputEl.parentElement) {
+    const wrap = (inputEl.ownerDocument || document).createElement("div");
+    wrap.className = "puyan-avak-wrap" + (inputEl.tagName === "TEXTAREA" ? " is-textarea" : "");
+    inputEl.parentElement.insertBefore(wrap, inputEl);
+    wrap.appendChild(inputEl);
+    container = wrap;
+  }
+  return avak.attachToInput(inputEl, {
+    uiLanguage: lang === "en" ? "en" : "fa",
+    mode: opts.mode || "append",
+    buttonClass: "puyan-avak-mic",
+    ...opts,
+    buttonContainer: container
+  });
+}
 /* ---------------- persian-calendar bridge ---------------- */
 class CalendarApi {
   constructor(app) { this.app = app; this.pcApi = null; this._resolve(); }
@@ -1076,6 +1096,7 @@ class TemplateBuilder {
     const ta = wrap.createEl("textarea", { cls: "puyan-tpl-input" });
     ta.rows = 3;
     ta.value = this.value;
+    attachAvak(ta, this.settings.language || "fa");
     ta.oninput = () => { this.value = ta.value; this.updatePreview(); this.onChange(this.value); };
     const insert = (text) => {
       const start = ta.selectionStart ?? ta.value.length;
@@ -1162,7 +1183,7 @@ class ChecklistPresetModal extends Modal {
     let name = old?.name || "", type = old?.type || "fixed", items = (old?.items || []).join(", ");
     let interval = String(old?.interval || 10), dateStep = String(old?.dateStep || 1), template = old?.template || "- [ ] {n}";
 
-    new Setting(el).setName(t.listName).addText(x => x.setValue(name).onChange(v => name = v));
+new Setting(el).setName(t.listName).addText(x => { x.setValue(name).onChange(v => name = v); attachAvak(x.inputEl, p.settings.language); });
     const typeRow = new Setting(el).setName(t.listType);
     const fields = el.createDiv();
     const render = () => {
@@ -1170,6 +1191,7 @@ class ChecklistPresetModal extends Modal {
       if (type === "fixed") {
         new Setting(fields).setName(t.itemsLabel).setDesc(t.itemsDesc).addTextArea(x => {
           x.setValue(items); x.inputEl.rows = 4; x.onChange(v => items = v);
+          attachAvak(x.inputEl, p.settings.language);
         });
       } else {
         new Setting(fields).setName(t.defaultIntervalLabel).setDesc(t.defaultIntervalDesc)
@@ -1289,7 +1311,7 @@ class ChecklistWizardModal extends Modal {
         row.settingEl.createSpan({ text: this.preset.name, cls: "puyan-preset-name" });
       }
       new Setting(this.bodyEl).setName(t.activity)
-        .addText(x => x.setValue(this.state.title).onChange(v => this.state.title = v));
+        .addText(x => { x.setValue(this.state.title).onChange(v => this.state.title = v); attachAvak(x.inputEl, p.settings.language); });
       new Setting(this.bodyEl).setName(t.widgetBefore)
         .addToggle(x => x.setValue(this.state.widgetBefore).onChange(v => this.state.widgetBefore = v));
 
@@ -1796,9 +1818,11 @@ module.exports = class PuyanPlugin extends Plugin {
   async saveSettings() { await this.saveData(this.settings); }
 
   textSetting(container, label, key, fallback) {
-    new Setting(container).setName(label).addText(input => input
-      .setValue(this.settings[key])
-      .onChange(async value => { this.settings[key] = value.trim() || fallback; await this.saveSettings(); }));
+    new Setting(container).setName(label).addText(input => {
+      input.setValue(this.settings[key])
+        .onChange(async value => { this.settings[key] = value.trim() || fallback; await this.saveSettings(); });
+      attachAvak(input.inputEl, this.settings.language);
+    });
   }
   toggleSetting(container, label, key) {
     new Setting(container).setName(label).addToggle(toggle => toggle
@@ -2099,3 +2123,5 @@ module.exports = class PuyanPlugin extends Plugin {
     return Math.max(0, Math.round((b.getTime() - a.getTime()) / 86400000));
   }
 };
+
+/* nosourcemap */
