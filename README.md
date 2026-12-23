@@ -231,7 +231,7 @@ For tutorials, plugin updates, and practical Obsidian tips, follow the channels:
 
 If you find Puyan useful, you can support its continued development:
 
-[Support Puyan on Reymit](https://reymit.ir/singhaf9270)
+[Support Puyan on Reymit](https://ble.ir/obsidiandonate/)
 
 ---
 
